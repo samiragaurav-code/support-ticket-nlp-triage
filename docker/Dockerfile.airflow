@@ -1,0 +1,10 @@
+FROM apache/airflow:2.10.4-python3.12
+
+USER airflow
+
+COPY requirements-pipeline.txt /tmp/requirements-pipeline.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-pipeline.txt
+
+# Project source is bind-mounted at runtime (see docker-compose.yml), not
+# baked into the image, so pipeline/model code changes don't require a
+# rebuild -- only new dependencies do.

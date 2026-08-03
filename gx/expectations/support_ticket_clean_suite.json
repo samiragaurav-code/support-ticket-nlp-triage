@@ -1,0 +1,75 @@
+{
+  "expectations": [
+    {
+      "id": "f0e0a569-62c9-4926-949e-be41b8789ffd",
+      "kwargs": {
+        "column": "cleaned_text"
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_not_be_null"
+    },
+    {
+      "id": "7a220920-a6b4-48c6-ac04-48c047f800a4",
+      "kwargs": {
+        "column": "category"
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_not_be_null"
+    },
+    {
+      "id": "812186be-2249-4760-8447-b60b92c68449",
+      "kwargs": {
+        "column": "cleaned_text",
+        "min_value": 8
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_value_lengths_to_be_between"
+    },
+    {
+      "id": "c566a3cb-8a9a-4eea-a256-526a4338062b",
+      "kwargs": {
+        "column": "category",
+        "value_set": [
+          "Fraud Alert",
+          "Billing Dispute",
+          "Account Lockout",
+          "General Feedback",
+          "Technical Support",
+          "Shipping Delay"
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_set"
+    },
+    {
+      "id": "805ea389-1c74-46db-b136-b015635babbb",
+      "kwargs": {
+        "column": "ticket_id"
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_unique"
+    },
+    {
+      "id": "161c9261-b1b1-46fd-92a4-8478f0a03ba1",
+      "kwargs": {
+        "column": "token_count",
+        "max_value": 2000.0,
+        "min_value": 1.0
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_between"
+    }
+  ],
+  "id": "5ca750e9-32c8-41a6-ac56-1a445902b613",
+  "meta": {
+    "great_expectations_version": "1.19.1"
+  },
+  "name": "support_ticket_clean_suite",
+  "notes": null
+}

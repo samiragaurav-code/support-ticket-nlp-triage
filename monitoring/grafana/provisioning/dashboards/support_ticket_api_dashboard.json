@@ -1,0 +1,69 @@
+{
+  "title": "Support Ticket Triage API",
+  "uid": "support-ticket-triage-api",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Classification Requests / sec (by predicted category, status)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum by (predicted_category, status) (rate(classification_requests_total[1m]))",
+          "legendFormat": "{{predicted_category}} - {{status}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Classification Latency p95 (seconds)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(classification_request_latency_seconds_bucket[5m])))",
+          "legendFormat": "p95 latency"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Fraud Alert Volume (rate)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(classification_requests_total{predicted_category=\"Fraud Alert\"}[5m]))",
+          "legendFormat": "Fraud Alert / sec"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Total Classification Errors",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum(classification_requests_total{status=\"error\"})"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Backend Up",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 8 },
+      "targets": [
+        {
+          "expr": "up{job=\"support_ticket_backend\"}"
+        }
+      ]
+    }
+  ]
+}

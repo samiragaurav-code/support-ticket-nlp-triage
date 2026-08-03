@@ -1,0 +1,173 @@
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: docker/Dockerfile.airflow
+  environment: &airflow-common-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+    AIRFLOW__WEBSERVER__SECRET_KEY: support-ticket-triage-course-dev-secret-key
+    AIRFLOW__LOGGING__LOGGING_LEVEL: INFO
+  volumes:
+    - ./orchestration/dags:/opt/airflow/dags
+    - airflow_logs:/opt/airflow/logs
+    - .:/opt/airflow/project
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d
+    ports:
+      # Host-side ports across this file are shifted from each service's usual
+      # default so this stack can run alongside another project's docker-compose
+      # stack (e.g. a different course project) without a port clash. Only the
+      # host-facing side changes -- container-internal ports and every
+      # inter-service URL below (postgres:5432, mlflow:5000, backend:8000, ...)
+      # are untouched.
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mlflow:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mlflow
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "5001:5000"
+    environment:
+      # MLflow 3.x validates the inbound Host header to guard against DNS
+      # rebinding attacks. The default allowlist only covers localhost, which
+      # blocks every container-to-container call made via the Docker Compose
+      # service name ("mlflow:5000") -- explicitly allow it here.
+      MLFLOW_SERVER_ALLOWED_HOSTS: "localhost:*,127.0.0.1:*,mlflow:*"
+    volumes:
+      - mlflow_artifacts:/mlflow/artifacts
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    ports:
+      - "8001:8000"
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+    depends_on:
+      - backend
+    ports:
+      - "8502:8501"
+    environment:
+      BACKEND_BASE_URL: http://backend:8000
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9091:9090"
+    depends_on:
+      - backend
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+
+  evidently:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.evidently
+    ports:
+      - "8086:8085"
+    volumes:
+      - evidently_workspace:/workspace
+      - ./monitoring/evidently/reports:/workspace/reports
+
+  airflow-init:
+    <<: *airflow-common
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate
+        airflow users create \
+          --username admin --password admin \
+          --firstname Admin --lastname User \
+          --role Admin --email admin@example.com || true
+
+  airflow-webserver:
+    <<: *airflow-common
+    command: webserver
+    ports:
+      - "8081:8080"
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+  # One-off ad-hoc training/cleaning runner, sharing the pipeline image with
+  # the Airflow containers (same Linux environment MLflow-registered models
+  # will be served from). Not started by `docker compose up`; invoked
+  # explicitly, e.g.:
+  #   docker compose run --rm trainer python /opt/airflow/project/training/src/train.py
+  trainer:
+    <<: *airflow-common
+    profiles: ["tools"]
+    entrypoint: python
+    environment:
+      <<: *airflow-common-env
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+
+volumes:
+  postgres_data:
+  mlflow_artifacts:
+  airflow_logs:
+  grafana_data:
+  prometheus_data:
+  evidently_workspace:

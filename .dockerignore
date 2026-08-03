@@ -1,0 +1,9 @@
+.venv
+mlruns
+mlruns_smoketest.db
+mlartifacts
+__pycache__
+*.pyc
+.git
+gx/uncommitted
+.env

@@ -1,0 +1,6 @@
+# Trimmed dependency set for the Streamlit dashboard image (docker/Dockerfile.frontend).
+
+streamlit>=1.38
+plotly>=5.24
+pandas>=2.2
+requests>=2.32
